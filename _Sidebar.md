@@ -3,6 +3,7 @@
 **Start**
 - [Getting Started](Getting-Started)
 - [Creating a New Game Project](Creating-a-New-Game-Project)
+- [Working Without an Editor](Working-Without-an-Editor)
 
 **Architecture**
 - [Architecture Overview](Architecture-Overview)
@@ -21,6 +22,7 @@
 - [Sprite Materials](Sprite-Materials)
 - [Animation](Animation)
 - [Collision](Collision)
+- [Physics with Box2D](Physics-Box2D)
 - [Tilemaps and Tiled](Tilemaps-and-Tiled)
 - [Prefabs and Components from Data](Prefabs-and-Data)
 - [Audio](Audio)
