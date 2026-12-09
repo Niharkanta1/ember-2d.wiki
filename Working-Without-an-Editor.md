@@ -1,6 +1,8 @@
 # Working Without an Editor
 
-Ember2D has no standalone editor (decision ADR-009, confirmed in I-550). Instead, every job an editor would do is covered by one of these:
+This page is for the `ember-2d` repository, which has no editor. The optional desktop editor lives in its own repository, [ember2d-editor](https://github.com/Niharkanta1/ember2d-editor) (ADR-029); for each feature done both ways, step by step, see [Editor and No-Editor Workflows](Editor-and-No-Editor-Workflows).
+
+Without the editor, every job an editor would do is covered by one of these:
 - an **external tool** (Tiled, Aseprite, a particle editor);
 - a **generator command** (`newGame`, `assetManifest`, `makeClips`, `tiledTypes`);
 - the **in-game dev tools** (F1 in a desktop dev run);

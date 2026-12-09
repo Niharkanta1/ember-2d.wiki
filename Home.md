@@ -1,6 +1,6 @@
 # Ember2D Developer Handbook
 
-Ember2D is a 2D game framework built on [libGDX](https://libgdx.com) (Java). It targets **desktop** (Windows, Linux, macOS) and **Android** (API 23, Android 6.0, and newer) from one code base. The engine is small and data-driven. Genre **kits** add ready-made gameplay for platformers, top-down shooters, bullet hells, RPGs and visual novels.
+Ember2D is a 2D game engine built on [libGDX](https://libgdx.com) (Java), with an optional desktop editor in its own repository, [ember2d-editor](https://github.com/Niharkanta1/ember2d-editor). It targets **desktop** (Windows, Linux, macOS) and **Android** (API 23, Android 6.0, and newer) from one code base. The engine is small and data-driven. Genre **kits** add ready-made gameplay for platformers, top-down shooters, bullet hells, RPGs and visual novels.
 
 This wiki is the developer handbook. It has four parts:
 - **Architecture:** how the engine is put together and why.
@@ -21,6 +21,7 @@ This wiki is the developer handbook. It has four parts:
 | See how far it goes at 60 fps, or measure your device | [Performance and the Stress Lab](Performance-and-Stress-Lab) |
 | Start your own game | [Creating a New Game Project](Creating-a-New-Game-Project) |
 | Make prefabs, enemies, manifests, clips, cameras and effects without an editor | [Working Without an Editor](Working-Without-an-Editor) |
+| Create scenes, prefabs, assets, animations, tilemaps, autotiles, particles, shaders, UI layouts and input, step by step, with or without the editor | [Editor and No-Editor Workflows](Editor-and-No-Editor-Workflows) |
 | Learn one subsystem | the **Engine reference** in the sidebar |
 | Build a complete game in a genre | the **Game guides** in the sidebar |
 | Ship it | [Building for Desktop](Building-for-Desktop), [Building for Android](Building-for-Android) |
