@@ -383,6 +383,33 @@ platformer stage of room segments in noise hills, with a slider per declared par
 - **Cost:** a linear graph costs the same as its pipeline (within 2 % on desktop); a branch copy of a 128 × 128 level
   with three layers and 200 objects takes 0.04 ms on desktop.
 
+## Saving and exporting levels
+A save does not hold the level: it holds the **recipe** and the **changes** made in play (F-073, package
+`dev.ember2d.kit.procgen.state`). Example: `demos/demo-level-saves` (`gradlew :demos:demo-level-saves:desktop:run`):
+walk a generated dungeon, take coins, open chests, dig walls, Save, Quit, Continue.
+
+```java
+LevelState state = LevelState.of(level, params).keepSnapshot(level);   // snapshot optional
+LevelEntities ids = LevelEntities.of(level, new MapSpawner(prefabs).spawn(world, level.map()));
+state.changes().removeObject(ids.genId(coin));
+state.changes().setTile("walls", x, y, 0);
+save.put("level", state, LevelState.CODEC);
+// Continue
+LevelRestore r = generator.restore(save.get("level", LevelState.CODEC, null));   // r.level(), r.outcome()
+```
+
+| Outcome | When | Level |
+| --- | --- | --- |
+| `EXACT` | the game's data gives the same level | regenerated (only the attempt that worked), changes applied |
+| `SNAPSHOT` | the data changed, the save has a snapshot | the saved level, changes applied |
+| `DATA_CHANGED` | the data changed, no snapshot | new level, same seed, changes **not** applied: tell the player |
+
+- **Size:** the demo's save is about 950 bytes; with a snapshot of the 56 × 40 level about 7 KB. Restoring costs
+  about as much as generating (0.24 ms on desktop).
+- **Export:** `LevelExport.tmx(level, LevelExport.tilesetsOf(tileSourceTmx, "maps", "levels"), params)` gives TMX
+  text that uses the project's TSX tilesets and records the graph, seed, attempt seed, checksum and parameters as
+  map properties; it opens in Tiled and the editor's Map tab. `tmj(...)` needs `.tsj` tilesets.
+
 ## Testing and tuning
 - **Seed sweeps:** `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000` runs every pipeline over many seeds and
   reports timings, attempts and failures. Copy `SeedSweepTest` for your game's pipelines.
@@ -408,4 +435,6 @@ Measured on the API 23 emulator (release): a 10-room dungeon 0.4 ms, a 64 × 36 
 | Grid rooms leave rock everywhere | rooms without `empty = floor`, or rooms of different sizes |
 | Rooms never join | connector widths differ, or `side` is misspelt |
 | Level changes between runs with the same seed | a custom step uses randomness other than `c.rng()` or iterates a hash map |
+| Continue gives `DATA_CHANGED` after an update | the room set, graph or a step changed this seed's level; keep a snapshot (`keepSnapshot`) to restore old saves exactly |
+| `TMJ map refers to TSJ tilesets` from `LevelExport.tmj` | the tileset is a `.tsx`; export TMX, or save the tileset as `.tsj` in Tiled |
 | Player can't reach what the check said was reachable | the reachability's jump values don't match the hero |
