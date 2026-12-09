@@ -70,6 +70,26 @@ The task is defined in the platformer demo's `core/build.gradle` and calls `dev.
 ## 7. Hot reload
 Saving a map, a tileset or a tileset image in a dev run reloads the map and restarts the scene with a fresh world. A scene can handle the reload itself in `onAssetReloaded`.
 
+## 7a. Map worlds: rooms side by side
+Use Tiled's World view to place room maps next to each other in a `.world` file. Add the world file to the manifest
+as a `json` asset, and each room map as a `map` asset in **its own group** named by its ID (`"group": "room.hall"`).
+
+```java
+MapWorld world = MapWorld.load(assets, "world.castle", ppu);   // ember.tilemap
+WorldExit exit = world.exitAt(world.room("hall"), WorldExit.Side.RIGHT, 2f);   // null where the edge is a wall
+```
+
+- Rooms whose edges touch are neighbours. Each touching stretch is an exit on both rooms; leave a gap in the wall
+  there.
+- Positions are in world units with y up (Tiled's y grows down). Each room also has its own local coordinates, with
+  (0, 0) at its bottom-left.
+- **Doors** are objects with `exit` (the target room), `to` (the object you arrive at) and `transition` (`fade`,
+  `scroll` or `cut`). Put them on a layer with `spawn = false`.
+- Not supported: Tiled's `patterns`, infinite maps, isometric worlds.
+
+Play a world room by room with kit-common's `RoomRunner` ([kit-common](Kit-Common)). The map world demo
+(`demos/demo-map-world`) has six rooms, and its guide is `06-procgen.md` §8c.
+
 ## 8. Common mistakes
 | Symptom | Cause | Fix |
 | --- | --- | --- |

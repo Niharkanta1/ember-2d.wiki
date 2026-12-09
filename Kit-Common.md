@@ -117,5 +117,17 @@ story.save(slotData);  story.load(slotData);            // position, variables, 
 
 Presenting lines: use `ember.ui.DialogueBox` ([UI](UI)), or kit-novel for staged scenes ([kit-novel](Kit-Novel)).
 
+## 7a. Map worlds: `RoomRunner`
+`dev.ember2d.kit.common.world` plays a `MapWorld` ([Tilemaps and Tiled](Tilemaps-and-Tiled)) in one scene. Call
+`rooms.enter(room, x, y)` to start, then `rooms.update(unscaledDelta)` every frame:
+
+- Walking off an edge with a neighbour scrolls into it. Game time pauses and the camera slides.
+- `useDoor()` fades through the door the player is standing in. Draw `cover()` as a black overlay.
+- Each room brings its own map, collision grid and spawned entities. Entities are destroyed when you leave the room,
+  unless tagged `persistent`.
+- The neighbours' asset groups preload in the background, and rooms farther away are unloaded.
+- `RoomListener` tells the game when to start and stop drawing a room's map.
+- `progress()` is a `WorldProgress` (rooms visited, current room and position), saved with `WorldProgress.CODEC`.
+
 ## 8. Events
 `Damaged`, `Died`, `ZoneEntered`, `ZoneExited`, `Spawned`, `SpawnerFinished`.
