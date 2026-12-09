@@ -342,6 +342,47 @@ Then use `{"step": "lava_lakes", "lakes": 4}` in a pipeline. Rules:
 Implement `Reachability.distances(grid, kinds, fromX, fromY, out)` (moves to each cell, or -1) and register it with
 `steps.reach("swim", ...)`. Every `marks`, `place` and `check` step that names `"reach": "swim"` then uses it.
 
+## Level graphs: branch and merge
+A **level graph** (`*.graph.json`, F-072) is a pipeline that can branch: each node is a step with an `id` and an input
+(`in`). Two branches make shapes on their own, a `merge` node puts one into the other, the nodes after it work on the
+result. `generate(id, seed, params)` takes a graph ID as it takes a pipeline ID. Example: `demos/demo-level-graphs`
+(`gradlew :demos:demo-level-graphs:desktop:run`): a converted dungeon, a dungeon flooded by a cave branch, and a
+platformer stage of room segments in noise hills, with a slider per declared parameter.
+
+```json
+{ "version": 1, "size": [56, 40], "tileSize": 16, "kinds": ["empty", "floor", "wall", "water"],
+  "tiles": "map.tiles_flooded", "attempts": 30,
+  "params": [ {"name": "rooms", "type": "int", "default": 7, "min": 4, "max": 10} ],
+  "nodes": [
+    {"id": "base", "type": "fill", "kind": "empty"},
+    {"id": "dungeon", "type": "rooms_graph", "in": "base", "rooms": "rooms/dungeon", "count": {"$": "rooms"}},
+    {"id": "caves", "type": "cave", "fill": 0.56, "smooth": 4, "minRegion": 0, "floor": "water", "wall": "empty"},
+    {"id": "flood", "type": "merge", "in": {"a": "dungeon", "b": "caves"}, "mode": "kinds", "kinds": ["water"],
+     "where": ["floor"], "tiles": "keep"},
+    {"id": "water", "type": "tiles", "in": "flood", "layer": "floor", "tiles": {"water": [73, 74, 75, 76]}},
+    {"id": "out", "type": "output", "in": "water"} ] }
+```
+
+| Field / node | Meaning |
+| --- | --- |
+| `id`, `type`, `in` | unique ID; a step name, `merge` or `output`; one input, or `{"a": .., "b": ..}` for `merge`; no `in` starts a branch on an empty level |
+| `enabled: false` | the node passes its input through (bypass) |
+| `label`, `editor` | for the editor only; every other field is the step's parameter |
+| `merge` `mode` | `over` (where b is not empty), `kinds` (b's kind in `kinds`), `rect`, `region` (a's tagged region); `where` limits to a's kinds |
+| `merge` results | b's kind (or `as`), b's tiles (`tiles: keep` keeps a's), objects `split` / `a` / `b` / `both` |
+| `params` | declared `int`, `float`, `bool`, `string` with default, `min`, `max`; `{"$": "name"}` uses one; `depth` and `difficulty` are built in |
+
+- **Order:** inputs first, otherwise file order; nodes that do not reach `output` are skipped and warned about.
+- **Same seed, same level:** each node has its own random stream from the attempt seed and its ID, so editing one
+  node leaves the nodes before it and beside it unchanged. Objects get a stable `genId` (`"pickups/3"`).
+- **Pipelines convert:** `PipelineGraphs.convert(pipelineJson)` gives a graph with the same levels (checked over
+  1,000 seeds for all four demo-procgen pipelines).
+- **Parameters from the game:** `GenParams.values.put("rooms", "9")`; a bad type or a value out of range is an error.
+- **Tools:** `generateAsync(graph, seed, params, GraphRun.defaults().keepStates())` keeps each node's result
+  (`job.nodeState(id)`); `job.failedNode()` and `lastReason()` name the node that failed.
+- **Cost:** a linear graph costs the same as its pipeline (within 2 % on desktop); a branch copy of a 128 × 128 level
+  with three layers and 200 objects takes 0.04 ms on desktop.
+
 ## Testing and tuning
 - **Seed sweeps:** `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000` runs every pipeline over many seeds and
   reports timings, attempts and failures. Copy `SeedSweepTest` for your game's pipelines.
@@ -359,6 +400,7 @@ Measured on the API 23 emulator (release): a 10-room dungeon 0.4 ms, a 64 × 36 
 ## Troubleshooting
 | Symptom | Likely cause |
 | --- | --- |
+| `nodes[3] "flood": ...` at load | a graph error: the node index and ID, every problem listed at once |
 | `unknown cell kind "x"` at load | a step names a kind missing from the pipeline's `kinds` |
 | `LevelGenerationException` on most seeds | a check is stricter than the generator can satisfy (`minPath`, `rooms`), the room set lacks a fitting room, or `max` is too low; the message names the failing step |
 | Tiles look shifted by one | global/local id mix-up: `tiles` and `decorate` use global ids, tables and Wang sets local ids + `firstgid` |
