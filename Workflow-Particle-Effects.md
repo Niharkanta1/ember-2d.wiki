@@ -40,6 +40,84 @@ lists them as type `particle`, ID `fx.<name>`. A `Particles` object plays them i
 7. **Save** (`Ctrl+S`). While the game runs, saving restarts its scene, which picks up the new effect.
 8. **See it in the scene:** the Scene View's **Particles** toggle plays every `ParticleSource` at its entity.
 
+## In your game code
+### Set up once per scene
+```java
+import dev.ember2d.particles.ParticleSource;
+import dev.ember2d.particles.ParticleSystem;
+import dev.ember2d.particles.Particles;
+
+private Particles particles;
+
+@Override
+protected void enter(EngineContext context) {
+    context.renderer().setLayers(new RenderLayer("world", SortMode.Y_SORT), new RenderLayer("fx", SortMode.NONE));
+    ...
+    particles = new Particles(context.assets(), context.renderer().pixelsPerUnit(), "fx");
+    sprites.addLayerContent(particles);                         // drawn when the "fx" layer is drawn
+    world.addSystem(new ParticleSystem(world, particles));      // only if entities use ParticleSource
+}
+
+@Override
+protected void update(float delta) {
+    particles.update(delta);                                    // advances every effect; frees finished ones
+}
+
+@Override
+protected void exit() {
+    particles.clear();
+}
+```
+- **Which layer:** `"fx"` above the sprites for sparks; a layer below `world` for dust under the feet. Use several
+  `Particles` objects for several layers.
+- The effects' manifest entries must be in the scene's asset group (or `global`).
+
+### Three ways to play an effect
+**1. Fire and forget** (hits, explosions, pickups):
+```java
+context.events().on(Died.class, e -> {
+    Vector2 p = world().get(e.entity(), Transform.class).position;
+    particles.spawn("fx.explosion", p.x, p.y + 0.5f);
+});
+```
+
+**2. Keep a handle** to move or stop it (a jet pack, a charging spell):
+```java
+private Particles.Effect thrust;
+
+thrust = particles.spawn("fx.thrust", x, y);       // when the jet pack starts
+// every frame while it runs:
+if (thrust != null && thrust.isValid()) thrust.position(pos.x, pos.y - 0.4f);
+// when it stops: continuous effects stop emitting and fade out, then free themselves
+thrust.stop();
+thrust = null;
+```
+Handles are reused after an effect is freed: check `isValid()` (and keep `generation()` if you store handles long).
+`free()` removes the effect at once.
+
+**3. On an entity, from data** (torches, chimney smoke, a fire trail): give the prefab, scene entity or Tiled object
+a `ParticleSource`:
+```json
+"ParticleSource": { "effect": "fx.torch", "offsetX": 0, "offsetY": 0.8 }
+```
+`ParticleSystem` starts it, keeps it on the entity, and frees it when the entity is destroyed. For a one-shot entity
+(an explosion prefab), set `"despawnWhenDone": true` and just spawn the prefab:
+```java
+context.prefabs().spawn(world, "fx/explosion", x, y);
+```
+Add one from code:
+```java
+ParticleSource src = world.add(player, new ParticleSource());
+src.effect = "fx.dust";
+src.offsetY = -0.1f;
+// remove it: world.remove(player, ParticleSource.class);
+```
+
+### Pause and performance
+Effects advance with the delta you pass: use `delta` (game time) to freeze them with the game, or
+`context().time().unscaledDelta()` for menu effects that run while paused. `particles.active()` is the number of
+running effects; keep it in check for effects spawned every frame.
+
 ## Practical example: a torch
 **No editor:** design a small flame in GDX Particle Editor (continuous, additive, life 400–700 ms, velocity up,
 tint orange to red, transparency fading to 0), save as `fx/torch.p` with `flame.png`, run `assetManifest`, and give the

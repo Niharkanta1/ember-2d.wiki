@@ -52,6 +52,100 @@ Saving a prefab in a dev run changes the entities spawned afterwards.
 A file with a lower `version` than the others is marked `[old v1]`: the game loads it only with a migration, which
 you write in code.
 
+## In your game code
+A prefab is only data; code spawns it, finds it, reads and changes its components, and adds the systems that make
+its components do something.
+
+### Your own component, registered once
+```java
+// core/src/main/java/com/example/forest/Coin.java: plain public fields, settable from prefabs, scenes and Tiled
+public final class Coin {
+    public int value = 1;
+}
+
+// ForestRunComponents.java (made by New Game; config.components = new ForestRunComponents())
+public final class ForestRunComponents implements ComponentSetup {
+    @Override
+    public void register(ComponentRegistry registry) {
+        CommonKit.register(registry);                     // Health, Team, Hitbox, Hurtbox, TriggerZone, ...
+        registry.register(CameraFollow.class, CameraFollow::new)
+                .register(Coin.class, Coin::new);
+    }
+}
+```
+Prefab `prefabs/pickup/coin.json`:
+```json
+{ "version": 1, "components": {
+  "Sprite":   { "regionId": "tex.items_coin", "origin": [8, 0] },
+  "Collider": { "box": { "x": -0.3, "y": 0, "width": 0.6, "height": 0.6 }, "trigger": true },
+  "Coin":     { "value": 5 } } }
+```
+
+### Spawn it
+```java
+int coin = context.prefabs().spawn(world, "pickup/coin", 12f, 3f);                    // x, y in world units
+int big  = context.prefabs().spawn(world, "pickup/coin", 14f, 3f, Map.of("Coin.value", 50));   // with overrides
+```
+Every spawned entity gets a `Transform` at the position; `EntitySpawned(entity, prefab)` is published.
+
+**Spawn when something happens**, for example loot when an enemy dies (kit-common's `Died` event):
+```java
+context.events().on(Died.class, e -> {
+    Transform t = world().get(e.entity(), Transform.class);
+    if (t != null && world().hasTag(e.entity(), "enemy")) {
+        context().prefabs().spawn(world(), "pickup/coin", t.position.x, t.position.y);
+    }
+});
+```
+
+### Find entities that came from a scene file or a map
+```java
+int player = world.findByName("Player");       // the Name in the editor, or the Tiled object's name
+IntArray enemies = new IntArray();
+world.findByTag("enemy", enemies);              // Tags in the editor (tags are not set by Tiled)
+IntArray spawned = new MapSpawner(context.prefabs()).spawn(world, map);   // or keep what a spawner returns
+```
+
+### Read and change its components
+```java
+Health hp = world.get(player, Health.class);         // null if it has none; world.has(player, Health.class)
+hp.max = 6;
+Sprite sprite = world.get(player, Sprite.class);
+sprite.flipX = true;
+world.get(player, Transform.class).position.set(4f, 2f);   // teleport
+world.add(player, new Coin());                        // add a component at run time
+world.remove(player, Coin.class);
+world.destroy(coin);                                  // remove the entity
+```
+
+### Give a component behaviour: a system
+```java
+final class CoinSystem extends EntitySystem {
+    private final int player;
+    private int score;
+
+    CoinSystem(World world, int player) {
+        super(Phase.UPDATE, world.family(Coin.class, Transform.class));
+        this.player = player;
+    }
+
+    @Override
+    protected void process(int coin, float delta) {
+        Vector2 p = world().get(player, Transform.class).position;
+        if (world().get(coin, Transform.class).position.dst2(p) < 0.5f) {
+            score += world().get(coin, Coin.class).value;
+            world().destroy(coin);
+        }
+    }
+}
+// in enter():  world.addSystem(new CoinSystem(world, player));
+```
+(Or use a trigger `Collider` and the `TriggerEntered` event instead of a distance check.)
+
+### Variants: data, not code
+Different enemies with the same behaviour are different prefabs (or overrides), not new classes. Write code only for
+new behaviour; see [Working Without an Editor](Working-Without-an-Editor#3-custom-enemies-and-behaviour).
+
 ## Practical example: a red slime variant
 **No editor:** copy `prefabs/enemy/slime.json` to `prefabs/enemy/red_slime.json`, add
 `"paletteId": "tex.palette.red_slime"` to `Sprite`, set `"Health": {"max": 6}`, run `assetManifest`, and place it

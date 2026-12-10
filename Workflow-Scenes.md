@@ -85,6 +85,136 @@ code, from a Tiled map, or (ember2d-editor only) from a **scene file**.
 
 The editor never changes your Java code: which scene comes next is still decided in code, with the scene ID.
 
+## In your game code
+Whichever way you author a scene, the game decides in Java which scene runs first and which comes next. Everything
+below works in both repositories unless it says "ember2d-editor only".
+
+### Where the game starts
+The first scene is set in the game's `EngineConfig` (the `*Game` class New Game made for you):
+```java
+EngineConfig config = new EngineConfig();
+config.firstScene = TitleScene::new;          // any Supplier<Scene>
+config.sceneForFile = LevelScene::new;        // ember2d-editor: lets the editor's Play This Scene start at any scene file
+```
+
+### Change to another scene
+```java
+import dev.ember2d.app.Transition;
+
+context().scenes().replace(new LevelScene("scene.level2"));                       // cut
+context().scenes().replace(new LevelScene("scene.level2"), Transition.fade(0.4f)); // fade through black
+context().scenes().restart();                                                     // the same scene, a fresh world
+```
+- Inside a scene use `context()`; in `enter(EngineContext context)` you can also use the parameter.
+- The change happens at the start of the next frame: the current scene's `exit()` runs, its world, timers, tweens,
+  UI and event subscriptions are released, and the new scene's asset group loads before its `enter`.
+
+**From a menu button** (Scene2D):
+```java
+menu.add("Start", () -> context().scenes().replace(new LevelScene("scene.level1"), Transition.fade(0.3f)));
+```
+
+**When the player reaches a door or the level's exit** (a trigger event from collision):
+```java
+// dev.ember2d.collision.TriggerEntered: an actor entered a Collider with "trigger": true
+context.events().on(TriggerEntered.class, e -> {          // the subscription ends with the scene
+    if (e.actor() == player && world().hasTag(e.trigger(), "exit")) {
+        context().scenes().replace(new LevelScene(nextLevelId), Transition.fade(0.3f));
+    }
+});
+```
+Use the event your game already has for "reached the exit" (a trigger zone, a `Door` component as in
+`demo-scenes`, an interaction key); the scene change is always the one `replace` call.
+
+### Pass data to the next scene
+Scenes are plain objects: give the next one what it needs in its constructor.
+```java
+record Run(int level, int score, int health) { }
+
+final class LevelScene extends Scene {
+    private final Run run;
+    LevelScene(Run run) { this.run = run; }
+    ...
+    private void levelDone() {
+        Run next = new Run(run.level() + 1, score, health);
+        context().scenes().replace(new LevelScene(next), Transition.fade(0.4f));
+    }
+}
+```
+For data that must survive quitting the game, use the save system (`context().saves()`, see
+[Saves, Settings and World Flags](Saves-Settings-and-World-Flags)).
+
+### Pause menus and overlays: push and pop
+```java
+context().scenes().push(new PauseScene());   // the level below stops updating but keeps its world
+context().scenes().pop();                    // back to the level, exactly as it was
+```
+Or keep the overlay inside the same scene ([Scenes and Transitions](Scenes-and-Transitions) §5).
+
+### One class, many scene files (ember2d-editor only)
+```java
+public final class LevelScene extends Scene {
+    private final String sceneId;                 // "scene.town", "scene.levels.forest"...
+    private int player = -1;
+
+    public LevelScene(String sceneId) { this.sceneId = sceneId; }
+
+    @Override
+    protected void enter(EngineContext context) {
+        World world = world();
+        SpriteRenderSystem sprites = new SpriteRenderSystem(world, context.renderer(), context.assets(),
+                context.time());
+        world.addSystem(sprites);
+        new TextRenderer(world, context.renderer(), context.assets(), context.time()).attachTo(sprites);
+
+        LoadedScene loaded = new SceneLoader(context.assets(), context.prefabs(), context.renderer(),
+                context.audio(), context.time()).load(world, sceneId, sprites);
+
+        player = world.findByName("Player");      // the entity's Name in the editor
+        IntArray enemies = new IntArray();
+        world.findByTag("enemy", enemies);        // its Tags
+        TileMap map = loaded.map();               // null when the scene has no map
+        // add your systems here: movement, AI, camera follow...
+    }
+}
+```
+- `LoadedScene` also gives `entities()` (the scene's), `mapEntities()` (the map's objects), `settings()` and
+  `cameraBounds()`.
+- Scene files are loaded from the manifest, so the scene's asset group must contain the map: override
+  `assetGroup()` (Scene Settings in the editor shows the exact line).
+
+### Load the next scene's assets early
+```java
+context().scenes().preload("level2");     // start loading during level 1, so the fade shows no loading bar
+```
+
+### Many rooms in one scene: Tiled worlds (ember2d-editor only)
+For a Metroidvania or Zelda-like world, one scene can play a whole Tiled `.world` file, room by room, instead of one
+scene per room. `RoomRunner` (kit-common) scrolls to the neighbouring room when the player crosses an edge and fades
+through doors:
+```java
+MapWorld map = MapWorld.load(context.assets(), "world.castle", context.renderer().pixelsPerUnit());
+rooms = new RoomRunner(context, world, collision, map, hero, new RoomListener() {
+    @Override public void roomEntered(WorldRoom room, TileMap tiles) {
+        renderers.put(tiles, new TileMapRenderer(tiles, context.renderer(), context.time()).attachTo(sprites));
+    }
+    @Override public void roomLeft(WorldRoom room, TileMap tiles) {
+        sprites.removeLayerContent(renderers.remove(tiles));
+    }
+}).camera(context.renderer().camera(), follow);
+rooms.enter("hall", 3f, 2f);
+
+// update(delta):
+if (!rooms.busy() && input.justPressed("door") && rooms.doorAtPlayer() != null) rooms.useDoor();
+rooms.update(context().time().unscaledDelta());
+```
+See [Tilemaps](Workflow-Tilemaps#several-rooms-a-tiled-world-ember2d-editor-only) for the world file and doors, and
+`demos/demo-map-world`.
+
+### Clean up in `exit()`
+The engine releases the world, timers, tweens, UI and event subscriptions. Undo what you changed globally: pop the
+input contexts you pushed, unpause time, remove post-processing effects and render passes you added.
+
 ## Practical example: a town and a forest
 `demos/demo-scenes` (ember2d-editor) has three scene files (`town`, `forest`, `cave`) and one class, `AreaScene`:
 

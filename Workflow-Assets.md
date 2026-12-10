@@ -40,6 +40,89 @@ Images loaded by another asset (atlas pages, particle images, tileset images) ne
    schema and build prerequisites.
 8. **Tasks** menu: **Update Manifest**, **Make Clips...**, **Tiled Types**, **Build**, **Clean Build Files**.
 
+## In your game code
+Most assets are used **by ID in data** (prefabs, scenes, maps, clip sets) and the engine loads them. Code needs them
+for sounds, fonts, texts and anything you build yourself.
+
+### Get an asset by ID
+| Manifest type | Java type | Example |
+| --- | --- | --- |
+| `texture` | `Texture` (or `assets.region(id)`) | `context.assets().region("tex.items_coin")` |
+| `atlas` | `TextureAtlas` (regions: `region("atlas.hero/run")`) | `context.assets().region("atlas.ui/heart")` |
+| `font`, `freetype` | `BitmapFont` | `context.assets().get("font.pixel", BitmapFont.class)` |
+| `sound` / `music` | `Sound` / `Music` | play them through `context.audio()` instead (below) |
+| `json`, `prefab`, `scene`, `clips`, `asm`, `material`, `ui` | `JsonValue` | `context.assets().get("data.waves", JsonValue.class)` |
+| `text`, `shader` | `String` | `context.assets().get("text.credits", String.class)` (`assetManifest` skips `.txt`: add a `text` entry by hand) |
+| `map` | `TiledMap` | use `TileMap.load(assets, id, ppu)` instead |
+| `particle` | `ParticleEffect` | use `Particles.spawn(id, x, y)` instead |
+| `skin` | `Skin` | `ui().setSkin(context.assets().get("skin.ui", Skin.class), false)` |
+
+```java
+TextureRegion coin = context.assets().region("tex.items_coin");
+BitmapFont font = context.assets().get("font.pixel", BitmapFont.class);
+context.audio().play("sfx.coin");                 // sounds by ID, with volume categories and limits
+context.audio().playMusic("music.forest", 1f);    // cross-fades over 1 s, loops
+```
+`get` throws if the group holding the asset is not loaded (the message names the group) or the ID is unknown. Fetch
+assets in `enter` (or later), not in constructors: the scene's group is loaded just before `enter`.
+
+### Your own data files
+Game tables (waves, shop items, dialogue) are `json` assets: put `data/waves.json` in `core/assets/`, run
+`assetManifest` (ID `data.waves`), then read it:
+```java
+JsonValue waves = context.assets().get("data.waves", JsonValue.class);
+for (JsonValue wave : waves.get("waves")) {
+    String enemy = wave.getString("enemy");
+    int count = wave.getInt("count", 1);
+    ...
+}
+```
+Saving the file in a dev run reloads it (see "Hot reload" below).
+
+### Groups: what is in memory when
+- `global`: loaded at start, never unloaded (fonts, UI, the player, shared sounds).
+- One group per level or area: `maps/level1.tmx` gets group `level1`; move enemies or music used only there into
+  the same group (the Group column in the editor, or `"group"` in `manifest.json`).
+- A scene names its group; it is loaded before `enter` and unloaded after `exit` unless the next scene uses it:
+```java
+@Override
+protected String assetGroup() {
+    return "level1";
+}
+```
+
+### Load ahead, show progress
+```java
+// on the title screen: start loading level 1 while the player reads the menu
+context().scenes().preload("level1");
+
+// or with your own loading bar
+AsyncLoad load = context().assets().loadGroup("level2");     // the engine advances it every frame
+// update(): bar.setValue(load.progress());  if (load.isDone()) context().scenes().replace(new LevelScene(2));
+```
+`context().scenes().cancelPreload("level1")` drops a preload you no longer need; `assets.unloadGroup("level1")` frees
+a group you loaded yourself.
+
+### Check before use
+```java
+if (context.assets().contains("music.boss")) { ... }      // listed in the manifest
+if (context.assets().isLoaded("music.boss")) { ... }      // its group is loaded
+```
+
+### Hot reload (dev runs)
+Saved files reload while the game runs. Clip sets, materials, prefabs and input are picked up by the engine; maps and
+scene files restart the scene. React to your own data files in the scene:
+```java
+@Override
+protected boolean onAssetReloaded(AssetReloaded event) {
+    if (event.id().equals("data.waves")) {
+        waves = context().assets().get("data.waves", JsonValue.class);
+        return true;                       // handled; no restart
+    }
+    return false;
+}
+```
+
 ## Practical example: adding a coin
 **No editor:** copy `coin.png` to `core/assets/gfx/items/coin.png` and `coin.wav` to `core/assets/sfx/coin.wav`,
 run `assetManifest -Pgame=<game>`, then use `"regionId": "tex.items_coin"` in the coin prefab and

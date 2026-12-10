@@ -54,6 +54,84 @@ without rerunning `makeClips`.
 6. **Save** (`Ctrl+S`); undo and redo with `Ctrl+Z` and `Ctrl+Y`. Saving while the game runs reloads the clips.
 7. **Use it:** select the entity or prefab, **Add Component** › `Animator`, set `clipSet` and `clip`.
 
+## In your game code
+### Set up once per scene
+```java
+import dev.ember2d.animation.AnimationEvent;
+import dev.ember2d.animation.AnimationLibrary;
+import dev.ember2d.animation.AnimationSystem;
+import dev.ember2d.animation.Animator;
+
+// in enter(): your movement/game systems first, then animation, then drawing
+AnimationLibrary clips = new AnimationLibrary(context.assets());
+world.addSystem(new PlayerSystem(world, context.input()));          // yours: decides what the player does
+world.addSystem(new AnimationSystem(world, clips, context.events())); // advances frames, sets Sprite.region
+world.addSystem(sprites);                                             // SpriteRenderSystem draws
+```
+`AnimationSystem` works on every entity with an `Animator` and a `Sprite`. The clip set's images must be in the
+scene's asset group (they are when `makeClips` or the editor registered them in `global` or the scene's group).
+
+### Choose the clip from code: three ways
+**1. Every frame from the state of the entity** (simplest; good for idle/run/jump):
+```java
+Animator anim = world.get(player, Animator.class);
+Sprite sprite = world.get(player, Sprite.class);
+if (!body.grounded())        anim.playIfNotPlaying(body.vy > 0 ? "jump" : "fall");
+else if (Math.abs(body.vx) > 0.5f) anim.playIfNotPlaying("run");
+else                         anim.playIfNotPlaying("idle");
+sprite.flipX = body.facing() < 0;          // face left by mirroring; no "run_left" clip needed
+```
+`playIfNotPlaying` keeps the clip running; `play` restarts it from frame 0 (use it for an attack pressed twice).
+
+**2. Once on an event, then back** (hit, attack, death):
+```java
+anim.play("hit");                           // a clip with "mode": "once"
+...
+if (anim.isFinished()) anim.play("idle");   // in your system, the next frames
+```
+
+**3. A state machine** when the rules grow (many states, priorities, "finish the attack first"): see
+[Animation States](Workflow-Animation-States#in-your-game-code). Then code only sets parameters.
+
+### Speed and pause
+```java
+anim.speed = Math.abs(body.vx) / body.maxSpeed;   // run cycle matches the speed; 0 freezes it
+int frame = anim.frame();                          // current frame index; anim.time() = seconds into the clip
+```
+Animations run on game time: pausing or slowing the game (`context().time()`) affects them.
+
+### Frame events: footsteps, hit frames, spawning
+Events named in the clip set (`"events": {"2": "step", "8": "step"}`) arrive on the event bus:
+```java
+context.events().on(AnimationEvent.class, e -> {
+    switch (e.name()) {
+        case "step"  -> context().audio().playVaried("sfx.step", 0.1f);
+        case "swing" -> enableHitbox(e.entity());              // damage on the frame the sword is out
+        case "shoot" -> {
+            Vector2 p = world().get(e.entity(), Transform.class).position;
+            context().prefabs().spawn(world(), "arrow", p.x, p.y + 0.5f);
+        }
+        default -> { }
+    }
+});
+```
+`e.clip()` tells which clip fired it, `e.entity()` which entity.
+
+### Animations without a prefab
+```java
+int bird = world.create();
+world.add(bird, new Transform()).position.set(5f, 8f);
+world.add(bird, new Sprite());
+Animator a = world.add(bird, new Animator());
+a.clipSet = "anim.bird";
+a.play("fly");
+```
+
+### One clip set, many characters
+Characters that share frames but differ in colour use the same `clipSet` and set `Sprite.tint` or a palette
+(`sprite.paletteId`, see [Shaders and Materials](Workflow-Shaders-and-Materials)); a different look with the same
+clip names is a different `clipSet` on a prefab variant, and the code stays the same.
+
 ## Practical example: a frog with idle, run and hit
 **No editor:** put `Idle (32x32).png`, `Run (32x32).png` and `Hit (32x32).png` in `core/assets/gfx/frog/`, run
 `makeClips -Pgame=<game> -Pfrom=gfx/frog -Pduration=0.05`, then add `"mode": "once"` to `hit` in

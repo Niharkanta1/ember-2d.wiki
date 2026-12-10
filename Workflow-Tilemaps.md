@@ -51,6 +51,146 @@ Saving the map or tileset in Tiled during a dev run reloads it and restarts the 
 Objects, Wang sets and infinite maps stay in Tiled: **Open in Tiled** starts it on the same file. Maps with features
 the editor cannot keep (for example infinite or isometric maps) open read-only, with the reason.
 
+## In your game code
+A map made in Tiled or in the editor is the same `.tmx` file; the game code is the same either way.
+
+### A complete level scene
+```java
+import com.badlogic.gdx.math.Rectangle;
+import dev.ember2d.app.EngineContext;
+import dev.ember2d.app.Scene;
+import dev.ember2d.camera.CameraFollow;
+import dev.ember2d.camera.CameraFollowSystem;
+import dev.ember2d.collision.Collision;
+import dev.ember2d.collision.CollisionSystem;
+import dev.ember2d.data.MapSpawner;
+import dev.ember2d.ecs.World;
+import dev.ember2d.render.RenderLayer;
+import dev.ember2d.render.SortMode;
+import dev.ember2d.render.SpriteRenderSystem;
+import dev.ember2d.tilemap.TileMap;
+import dev.ember2d.tilemap.TileMapRenderer;
+
+public final class LevelScene extends Scene {
+    private final String mapId;          // "map.level1"
+    private TileMap map;
+    private int player;
+
+    public LevelScene(String mapId) { this.mapId = mapId; }
+
+    @Override
+    protected String assetGroup() {
+        return mapId.substring("map.".length());   // assetManifest puts maps/level1.tmx in group "level1"
+    }
+
+    @Override
+    protected void enter(EngineContext context) {
+        World world = world();
+        context.renderer().setLayers(new RenderLayer("background", SortMode.NONE),
+                new RenderLayer("world", SortMode.Y_SORT), new RenderLayer("foreground", SortMode.NONE));
+
+        // 1. the map and its drawing
+        map = TileMap.load(context.assets(), mapId, context.renderer().pixelsPerUnit());
+        SpriteRenderSystem sprites = new SpriteRenderSystem(world, context.renderer(), context.assets(),
+                context.time());
+        new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);
+
+        // 2. collision: solid / oneWay tiles and the "collision" layer
+        Collision collision = new Collision(world, context.events());
+        collision.addTileGrid(map.collision(), 0);
+
+        // 3. the objects placed in the map (Class = prefab ID)
+        new MapSpawner(context.prefabs()).spawn(world, map);
+        player = world.findByName("player");      // the object's Name in Tiled
+
+        // 4. systems (movement first, drawing last)
+        world.addSystem(new CollisionSystem(world, collision));
+        world.addSystem(new CameraFollowSystem(world, context.renderer().camera(), context.time()));
+        world.addSystem(sprites);
+
+        // 5. camera: follow the player, stay inside the map
+        int cam = world.create();
+        CameraFollow follow = world.add(cam, new CameraFollow());
+        follow.target = world.ref(player);
+        follow.bounds = map.bounds(new Rectangle());
+    }
+}
+```
+- Movement comes from a kit or your own system: kit-platformer (`PlatformerSystem`, side view) or kit-topdown
+  (`TopDownSystem`); see `demos/demo-platformer` and `demos/demo-topdown`.
+- No player object in the map? Spawn one: `player = context.prefabs().spawn(world, "player", 2f, 3f);`
+- Layers are drawn where their `renderLayer` property says; scenes must declare those layers with `setLayers`.
+
+### Another level
+Each level is a new scene with the next map; the old map and its group are unloaded:
+```java
+context().scenes().replace(new LevelScene("map.level2"), Transition.fade(0.4f));
+```
+Put the next map's ID in a map property (Tiled: **Map › Map Properties**, string `next` = `map.level2`) and read it:
+```java
+String next = map.properties().get("next", String.class);
+```
+
+### Read the map at run time
+```java
+int tx = map.tileX(worldX), ty = map.tileY(worldY);              // world position -> cell
+TiledMapTile t = map.tile("ground", tx, ty);                      // null for an empty cell
+boolean spikes = t != null && t.getProperties().get("spikes", false, Boolean.class);
+Vector2 centre = map.tileCenter(tx, ty, new Vector2());           // cell -> world position
+boolean wall = map.collision().solid(tx, ty);
+float width = map.worldWidth();                                   // in world units (tiles)
+```
+
+### Change tiles at run time (break a block, open a gate)
+```java
+TiledMapTileLayer ground = (TiledMapTileLayer) map.tiled().getLayers().get("ground");
+ground.setCell(tx, ty, null);                       // the tile disappears (drawn from the layer every frame)
+map.collision().setSolid(tx, ty, false);            // and stops blocking
+```
+
+### Object data other than prefabs
+Objects without a Class (spawn points, camera zones, text) are plain Tiled objects; read them from `map.tiled()`:
+```java
+for (MapObject o : map.tiled().getLayers().get("markers").getObjects()) {
+    float x = o.getProperties().get("x", Float.class) / 16f;   // pixels -> tiles (16 px tiles)
+    ...
+}
+```
+
+### Maps made by code: generated levels (kit-procgen)
+A generated level gives a `TileMap` too, so everything above applies:
+```java
+// core/build.gradle: api project(':kits:kit-procgen')
+StepRegistry steps = new StepRegistry();
+ProcgenKit.register(steps);
+LevelGenerator generator = new LevelGenerator(context.assets(), steps);
+GeneratedLevel level = generator.generate("levelgen/dungeon", seed, null);   // or generateAsync(...).work(ms)
+level.finish(context.renderer().pixelsPerUnit());
+TileMap map = level.map();
+new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);
+new MapSpawner(context.prefabs()).spawn(world, map);
+Vector2 start = level.start(new Vector2());
+```
+See [Procedural Levels](Procedural-Levels), `demos/demo-procgen` (async generation with a progress bar) and
+`demos/demo-level-saves` (saving and restoring a generated level with `LevelState`).
+
+### Several rooms: a Tiled world (ember2d-editor only)
+Make the rooms as separate maps, arrange them in Tiled's **World** view and save `maps/castle.world`. Register it as a
+`json` asset (`{"id": "world.castle", "path": "maps/castle.world", "type": "json", "group": "global"}`). Rooms whose
+edges touch are joined automatically; a door is an object with the string property `exit` = the target room's name
+(and optionally `to` = the name of the arrival object, default `arrive`).
+```java
+// core/build.gradle: api project(':kits:kit-common')
+MapWorld castle = MapWorld.load(context.assets(), "world.castle", context.renderer().pixelsPerUnit());
+RoomRunner rooms = new RoomRunner(context, world, collision, castle, player, listener)   // listener draws each room
+        .camera(context.renderer().camera(), follow);
+rooms.enter("hall", 3f, 2f);              // room name = map file name, local position
+// every frame:  rooms.update(context().time().unscaledDelta());
+// saving:       saveData.put("world", rooms.progress(), WorldProgress.CODEC);  later rooms.restore(saved)
+```
+The full scene is in [Scenes](Workflow-Scenes#many-rooms-in-one-scene-tiled-worlds-ember2d-editor-only) and
+`demos/demo-map-world`.
+
 ## Practical example: a side-view level with parallax
 **No editor:** in Tiled make `level1.tmx` (64 × 12 tiles of 16 px) with `sky` (parallax 0.25, `renderLayer`
 `background`), `ground` (`renderLayer` `world`) and `collision`; tick `solid` on the ground tiles in the tileset;

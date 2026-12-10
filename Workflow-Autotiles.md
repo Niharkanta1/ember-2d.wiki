@@ -60,6 +60,89 @@ The full guide, with a 47-tile worked example, is
 
 The Terrain brush paints bitmask tables; Wang sets are painted in Tiled or with Re-autotile.
 
+## In your game code
+Pick the way that fits the level; all three end in ordinary tiles on a tile layer, so drawing, collision and
+spawning work as in [Tilemaps](Workflow-Tilemaps#in-your-game-code).
+
+| Way | When | Code needed |
+| --- | --- | --- |
+| **A. Painted in the editor or Tiled, saved in the map** | hand-made levels | none: load the map as usual |
+| **B. Painted when the level loads** from a rough `terrain` layer | levels you want to restyle by swapping the table, or variants that differ per run | a few lines in `enter` |
+| **C. Painted by a procgen pipeline** | generated levels | a pipeline step, no Java |
+
+### A. Already painted (most games)
+The editor's Terrain brush and **Re-autotile...** write the finished tiles into the `.tmx`. The game just loads it:
+```java
+TileMap map = TileMap.load(context.assets(), "map.level1", context.renderer().pixelsPerUnit());
+```
+
+### B. Paint when the level loads
+Add `api project(':kits:kit-procgen')` to the game's `core/build.gradle`. Paint **before** the renderer and the
+collision grid are made from the map:
+```java
+import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember2d.kit.procgen.RandomXS;
+import dev.ember2d.kit.procgen.paint.TerrainPainter;
+
+TileMap map = TileMap.load(context.assets(), "map.level1", context.renderer().pixelsPerUnit());
+
+String tableId = "tile.dirt.autotile";                       // tiles/dirt.autotile.json
+TerrainPainter dirt = TerrainPainter.fromBitmaskTable(
+        context.assets().get(tableId, JsonValue.class), context.assets().path(tableId));
+TiledMapTileSet dirtTiles = map.tiled().getTileSets().getTileSet("dirt");     // the tileset's name in the map
+int firstgid = dirtTiles.getProperties().get("firstgid", Integer.class);
+dirt.autotile(map.tiled(), "terrain", "ground", firstgid, new RandomXS(1234L));
+// "terrain" is hidden; "ground" is created if the map has no such layer
+
+new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);
+collision.addTileGrid(map.collision(), 0);
+```
+- **Same seed, same variants:** use a fixed seed for a level that must look the same every time; a new seed
+  (`new RandomXS(System.nanoTime())`) changes only the weighted variants, never the shape.
+- **Collision:** painted tiles collide if the tileset marks them `solid`. `map.collision()` is built the first time
+  it is called, so call it after painting.
+- **Several terrains:** call `autotile` once per table, each into its own layer (`dirt` → `ground`, `water` →
+  `water`).
+- **Wang sets** from a `.tsx`: `TerrainPainter.fromWangSet(tsxText, "Ground", "maps/tiles.tsx")`, where `tsxText` is
+  the tileset file's text (add a `text` entry for the `.tsx` to `manifest.json` by hand, since `assetManifest` skips `.tsx` files, and use
+  `context.assets().get(id, String.class)`).
+
+### Paint from your own grid (a level made in code)
+`paint` works on plain arrays, with no `TiledMap`, for example for a minimap or your own generator:
+```java
+int w = 40, h = 20;
+int[] terrain = new int[w * h];                 // 0 = empty, else dirt.terrain("dirt")
+int dirtId = dirt.terrain("dirt");
+for (int x = 0; x < w; x++) for (int y = 0; y < 3; y++) terrain[y * w + x] = dirtId;   // rows from the bottom
+int[] gids = new int[w * h];
+dirt.paint(terrain, w, h, firstgid, gids, new RandomXS(7L));
+TiledMapTileLayer layer = (TiledMapTileLayer) map.tiled().getLayers().get("ground");
+for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+    TiledMapTile tile = map.tiled().getTileSets().getTile(gids[y * w + x]);   // null for 0
+    layer.setCell(x, y, tile == null ? null : new TiledMapTileLayer.Cell().setTile(tile));
+}
+```
+
+### C. In a generated level
+```json
+{"step": "autotile", "table": "tiles/dirt", "kinds": ["dirt"], "layer": "ground"}
+```
+The generator paints while it builds the map; `level.map()` already holds the tiles
+([Procedural Levels](Procedural-Levels)).
+
+### Change the terrain while playing (dig, build)
+Change the terrain layer, then repaint the output layer:
+```java
+TiledMapTileLayer terrainLayer = (TiledMapTileLayer) map.tiled().getLayers().get("terrain");
+terrainLayer.setCell(tx, ty, null);                               // dig a hole
+dirt.autotile(map.tiled(), "terrain", "ground", firstgid, new RandomXS(1234L));   // repaints the whole layer
+map.collision().setSolid(tx, ty, false);
+```
+The whole layer is repainted, so tiles with weighted variants elsewhere may change their variant; for large maps
+or variant-heavy tables, repaint only a small window around the change with `paint` on a sub-grid and copy those
+cells back.
+
 ## Practical example: a dirt path (blob47)
 `assets/stomp-quest/Dirt-Green-Tiles-1-Sharp.png` is an 11 × 5 sheet of 16 px tiles in the `blob47` layout.
 

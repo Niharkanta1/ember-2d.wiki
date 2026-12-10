@@ -74,6 +74,80 @@ uses it with `materialId`; a Tiled tile layer with the layer property `material`
 The preview compiles with the desktop GL driver; Android GLES can be stricter, so run the game on a device before you
 ship a new shader.
 
+## In your game code
+Pick the lightest tool that does the job:
+
+| You want | Use | Code |
+| --- | --- | --- |
+| flash white when hit, outline when selected, recolour a variant | `Sprite` fields | one line, no GLSL |
+| dissolve on death, scrolling lava, waving grass, water | a built-in material + params | a few lines |
+| your own look on some sprites or tile layers | a custom `*.material.json` | a few lines + GLSL |
+| change the whole picture (sepia, CRT, bloom) | a post effect / `ShaderEffect` | a class |
+
+### 1. Sprite effects, no shader code
+```java
+Sprite s = world.get(enemy, Sprite.class);
+s.flash = 1f;                                   // white; fade it yourself, or use kit-common's HitFlash component
+s.flashColor.set(1f, 0.2f, 0.2f, 1f);           // red flash
+s.outline.set(1f, 1f, 0f, 1f);                  // 1-pixel yellow outline (alpha 0 turns it off)
+s.paletteId = "tex.palette.red_slime";          // palette swap; null for the original colours
+```
+
+### 2. Built-in materials, driven from code
+**Dissolve an enemy when it dies**, then remove it:
+```java
+Sprite s = world.get(enemy, Sprite.class);
+s.materialId = MaterialLibrary.DISSOLVE;                         // "material.dissolve"
+s.params.set("u_progress", 0f);
+tweens().to(() -> s.params.get("u_progress", 0f), v -> s.params.set("u_progress", v), 1f, 0.6f,
+        Interpolation.linear);                                   // the scene's tweens, on game time
+timers().after(0.6f, () -> world().destroy(enemy));
+```
+Or by hand, in a system or `update(delta)`:
+```java
+progress = Math.min(1f, progress + delta / 0.6f);
+s.params.set("u_progress", progress);
+if (progress >= 1f) world().destroy(enemy);
+```
+`s.materialId = null` returns to the plain sprite shader. Other built-ins: `MaterialLibrary.WIND`, `SCROLL`, `WATER`
+(their params are listed in [Sprite Materials](Sprite-Materials) §7).
+
+### 3. Your own material
+Set it in data (`"materialId": "material.glow"` on a Sprite, or the tile-layer property `material`), or in code:
+```java
+Sprite gem = world.get(gemEntity, Sprite.class);
+gem.materialId = "material.glow";
+gem.params.set("u_strength", 0.9f)                       // per-sprite uniform values (floats, vec2-4, Color)
+          .set("u_glowColor", new Color(0.4f, 0.8f, 1f, 1f));
+```
+- **Same values for many sprites:** leave `params` empty and change the material's defaults in its JSON; sprites
+  without own params batch together.
+- **Extra textures from code** (a render target, a generated noise texture):
+  `context.renderer().materialLibrary().setTexture("material.glow", "u_noise", texture);`
+- **Animate a value for everyone:** declare `uniform float u_time;` in the shader; the engine sets it.
+- **Check compile errors** in code: `context.renderer().materialLibrary().compileLog("material.glow")`.
+
+### 4. Whole-screen effects
+```java
+PostProcessing post = context.renderer().post();
+Vignette v = post.add(new Vignette());
+v.intensity = 0.35f;
+Sepia sepia = post.add(new Sepia());           // your ShaderEffect subclass, see Post-Processing §5
+sepia.enabled = flashback;                      // switch on and off at run time
+sepia.amount = 0.5f;                            // every effect has amount 0..1
+// exit():  post.clear();
+```
+A full `ShaderEffect` example (GLSL in a Java text block, `uniforms(shader, context)` per frame) is in
+[Post-Processing](Post-Processing#5-your-own-effect). Effects chosen in the editor's Scene Settings are loaded with
+the scene file; `post.find(Vignette.class)` gets them from code.
+
+### 5. Render passes: reflections and other two-step effects
+```java
+WaterReflection reflection = new WaterReflection(context.renderer(), sprites, "water", waterTopY, 0.5f);
+context.renderer().addPass(reflection);
+// exit(): context.renderer().removePass(reflection);
+```
+
 ## Practical example: a pulsing gem
 `demos/demo-materials` (ember2d-editor) has `material.glow`, `material.outline` and `material.stripe`, and a map
 whose `water` layer uses `material.water`.

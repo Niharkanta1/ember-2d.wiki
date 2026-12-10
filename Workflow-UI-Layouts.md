@@ -79,6 +79,100 @@ protected void enter(EngineContext context) {
    running game reloads the layout.
 7. **Code** is still yours: load the layout with `UiLayouts`, listen for events and bind widgets by name, as above.
 
+## In your game code
+Every scene has its own UI (`ui()`): a Scene2D stage drawn over the world at the virtual resolution, cleared when the
+scene ends. Set the skin first, then build or load widgets.
+
+### Load a layout file and react to it (ember2d-editor)
+```java
+UiLayouts layouts = new UiLayouts(context.assets(), ui(), context.strings(), context.events());
+UiLayout title = layouts.load("ui.title");           // builds new widgets each call
+ui().root().add(title.root()).grow();
+
+// a) one listener for this screen (replaces an earlier listen)
+layouts.listen(e -> {
+    switch (e.event()) {
+        case "play"   -> context().scenes().replace(new LevelScene("map.level1"), Transition.fade(0.3f));
+        case "volume" -> context().audio().setVolume(AudioCategory.MUSIC, e.value());   // sliders send their value
+        case "music"  -> musicOn = e.value() != 0f;                          // check boxes send 1 or 0
+        case "quit"   -> Gdx.app.exit();
+        default -> { }
+    }
+});
+// b) or the event bus, from any system:
+context.events().on(UiLayoutEvent.class, e -> { if (e.event().equals("pause")) pause(); });
+```
+`UiLayoutEvent(layout, event, widget, value)`: `layout` is the layout ID, `widget` the widget's name.
+
+### Bind game data to named widgets (a HUD)
+```java
+UiLayout hud = layouts.load("ui.hud");
+ui().root().add(hud.root()).grow();
+Label score = hud.find("score", Label.class);            // the widget's Name in the editor
+ProgressBar health = hud.find("health", ProgressBar.class);
+
+// when the data changes (cheaper than every frame):
+context.events().on(Damaged.class, e -> {
+    if (e.target() == player) health.setValue(e.healthLeft());
+});
+score.setText(Integer.toString(coins));
+```
+- `hud.has("timer")` checks for an optional widget; `find` throws for a missing name or the wrong type.
+- Fill widgets with current values right after loading (for example an options screen:
+  `layout.find("volume", Slider.class).setValue(savedVolume)`).
+
+### Several layouts in one scene
+A HUD plus a pause panel: load both, add both to the root (or the stage), show one at a time:
+```java
+UiLayout pause = layouts.load("ui.pause");
+pause.root().setVisible(false);
+ui().stage().addActor(pause.root());
+((Table) pause.root()).setFillParent(true);    // when the layout's root is a Table
+...
+pause.root().setVisible(true);
+context().time().setPaused(true);
+context().input().pushContext("ui");             // keyboard and pad drive the menu
+```
+
+### Build UI in code (both repositories)
+```java
+Ui ui = ui();
+ui.setSkin(UiSkins.pixel(context.assets().get("font.pixel", BitmapFont.class)), true);   // first
+
+// a menu that keyboard, gamepad, mouse and touch can drive
+MenuList menu = new MenuList(ui);
+menu.add("Continue", this::resume);
+menu.addValue("Volume", () -> volume, v -> volume = v, 0, 10, 1);   // left/right changes it
+menu.add("Quit to title", () -> context().scenes().replace(new TitleScene()));
+menu.onBack(this::resume);                                           // Escape / Back / B
+ui.root().add(menu);
+menu.focus(0);
+
+// a HUD row
+HudCounter coins = new HudCounter(ui.skin(), "Coins", null);
+HudBar hp = new HudBar(ui.skin());
+Table hud = new Table();
+hud.top().left().pad(4f);
+hud.add(coins).left().row();
+hud.add(hp).left();
+hud.setFillParent(true);
+ui.stage().addActor(hud);
+coins.setValue(12);
+hp.setValue(0.75f);                       // 0..1
+
+// a yes/no question
+ConfirmDialog.show(ui, "Quit the game?", "Yes", "No", Gdx.app::exit);
+```
+Any Scene2D widget works (`Label`, `TextButton`, `Slider`, `Image`, `Window`...) with the skin's styles.
+
+### Mixing both
+Load a layout for the static parts and add code-built widgets into a named container:
+`layout.find("list", Table.class).add(new Label(name, ui().skin())).row();`
+
+### World-space text instead
+Damage numbers and name tags that move with the world are not UI: use a `Text` component on an entity
+(`TextRenderer`), which the camera moves with the world.
+
 ## Practical example: a title menu and a HUD
 `demos/demo-ui-layout` (ember2d-editor) has `ui.title`, `ui.options` (vertical tabs, sliders, a fullscreen check box)
 and `ui.hud` (a score label and a health bar), loaded by `MainScene`, `OptionsScene` and `PlayScene`.

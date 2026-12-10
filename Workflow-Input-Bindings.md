@@ -52,6 +52,94 @@ gamepad and touch inputs are in `core/assets/input.json` (manifest ID `input`), 
 7. **Checks:** what the game's loader would report, duplicate bindings, controls off the safe area or overlapping.
    **Save** stays off while the game would refuse the file; `Ctrl+S` saves; a running game reloads the bindings.
 
+## In your game code
+The same code works for keyboard, mouse, gamepad, touch gestures and on-screen buttons, because it only uses the
+names from `input.json`.
+
+### Where to read input
+**In a system** (preferred for anything that moves entities):
+```java
+final class PlayerSystem extends EntitySystem {
+    private final Input input;
+    private final Vector2 move = new Vector2();          // reused, no garbage per frame
+
+    PlayerSystem(World world, Input input) {
+        super(Phase.UPDATE, world.family(Player.class, Transform.class));
+        this.input = input;
+    }
+
+    @Override
+    protected void process(int e, float delta) {
+        input.axis2("move", move);                        // -1..1 each, length <= 1, y up
+        Transform t = world().get(e, Transform.class);
+        t.position.mulAdd(move, 5f * delta);              // 5 units a second
+        if (input.justPressed("attack")) attack(e);
+    }
+}
+// enter():  world.addSystem(new PlayerSystem(world, context.input()));
+```
+**In the scene's `update`** for scene-level keys (pause, restart, open the map):
+```java
+if (context().input().justPressed("pause")) openPause();
+```
+Or use a kit that reads the standard names for you: kit-platformer (`move`, `jump`, `dash`, set per body with
+`PlatformerBody.moveAxis` / `jumpAction`) and kit-topdown.
+
+### The reading calls
+```java
+input.pressed("fire")            // held this frame: automatic fire, holding a shield
+input.justPressed("jump")        // the frame it went down: jump, open a menu
+input.justReleased("jump")       // the frame it came up: variable jump height, release a charged shot
+input.heldTime("charge")         // seconds held: charge attacks
+input.axis("zoom")               // a 1D axis (negative/positive), -1..1
+input.axis2("aim", tmp)          // a 2D axis: sticks, WASD, arrows, the on-screen joystick
+input.pointerWorld(tmp)          // mouse / first touch in world units: aim at the cursor, click on entities
+input.gamepadConnected()         // show pad button hints instead of keys
+input.vibrate(80)                // phones (respects the haptics setting)
+```
+Example: a charged shot (`heldTime` is 0 once the input is up, so keep the last value while it is held):
+```java
+if (input.pressed("fire")) {
+    charge = Math.min(1f, input.heldTime("fire") / 1.5f);   // 0..1 over 1.5 s
+} else if (input.justReleased("fire")) {
+    shoot(charge);
+    charge = 0f;
+}
+```
+
+Example: aim at the mouse or touch.
+```java
+Vector2 target = input.pointerWorld(tmp);
+Vector2 from = world().get(player, Transform.class).position;
+float angle = MathUtils.atan2(target.y - from.y, target.x - from.x);
+```
+
+### Contexts: menus, dialogs, vehicles
+```java
+input.pushContext("ui");      // a menu opens: gameplay actions whose keys the menu uses are hidden
+...
+input.popContext();           // closing it brings gameplay back
+input.pushContext("vehicle"); // a different control set while driving
+```
+- Push in the place that opens the menu and pop where it closes; pop what you pushed in the scene's `exit()` (the
+  stack lives across scenes).
+- Touch buttons show only while their context is on top, so they hide in menus automatically.
+- `context.events().on(InputContextChanged.class, e -> ...)` tells you when the top context changes.
+
+### Let players rebind
+```java
+List<RebindMenu.Entry> controls = List.of(
+        RebindMenu.action("jump", "Jump"), RebindMenu.action("dash", "Dash"),
+        RebindMenu.axis("move", "left", "Left"), RebindMenu.axis("move", "right", "Right"));
+menu.add("Controls", () -> RebindMenu.open(ui(), controls, context()::saveSettings));   // saved for next start
+```
+Or in code: `input.rebindAction("jump", List.of("K", "PAD_A"))`, `input.resetBinding("jump")`,
+`input.resetAllBindings()`, then `context.saveSettings()`. Show the current keys with `input.actionInputs("jump")`.
+
+### Touch-only tweaks
+`input.setTouchButtonVisible("dash", false)` hides a button until the ability is unlocked;
+`TouchLayoutEditor.open(ui(), input, context()::saveSettings)` lets players move and resize the on-screen controls.
+
 ## Practical example: walk, jump and dash with touch buttons
 `demos/demo-input` (ember2d-editor) is a dot that walks (`move`), dashes (`dash`) and jumps (`jump`), and lists the
 current bindings on screen.

@@ -38,6 +38,54 @@ Animated tiles can carry the same properties as other tiles (`solid`, `oneWay`).
    its `solid` and `oneWay` checkboxes.
 5. **Paint** the animated tile like any other tile; **Play** (`F5`) shows it in the game.
 
+## In your game code
+### Nothing to write for the usual case
+Load and draw the map as in [Tilemaps](Workflow-Tilemaps#a-complete-level-scene); the animation is part of the
+tileset:
+```java
+TileMap map = TileMap.load(context.assets(), "map.level1", context.renderer().pixelsPerUnit());
+new TileMapRenderer(map, context.renderer(), context.time()).attachTo(sprites);   // plays on game time
+```
+All animated tiles of a map share one clock, so every water cell is on the same frame.
+
+### Pausing, slow motion and menus
+Tile animations follow game time:
+```java
+context().time().setPaused(true);      // water and torches stop with the game (a pause menu)
+context().time().setTimeScale(0.3f);      // and slow down with it (bullet time)
+```
+Pushing a pause scene with `context().scenes().push(...)` also stops the level below, tiles included.
+
+### Turn an animation on or off: swap the tile
+A tile is animated or not; to switch a conveyor belt or a fountain on, paint the animated tile into the cells from
+code (the tileset already holds the game-time version):
+```java
+TiledMapTileSet set = map.tiled().getTileSets().getTileSet("tiles");
+int firstgid = set.getProperties().get("firstgid", Integer.class);
+TiledMapTile running = set.getTile(firstgid + 40);    // the animated tile (local id 40)
+TiledMapTile stopped = set.getTile(firstgid + 44);    // a still frame
+TiledMapTileLayer belt = (TiledMapTileLayer) map.tiled().getLayers().get("ground");
+for (int x = 10; x < 18; x++) {
+    belt.getCell(x, 2).setTile(on ? running : stopped);
+}
+```
+
+### React to animated tiles (water, lava, conveyors)
+Give the tile a property in Tiled (`kind` = `water`) and read it under the player:
+```java
+Vector2 pos = world().get(player, Transform.class).position;
+TiledMapTile t = map.tile("ground", map.tileX(pos.x), map.tileY(pos.y - 0.1f));
+if (t != null && "water".equals(t.getProperties().get("kind", String.class))) {
+    world().get(player, TopDownBody.class).maxSpeed = 2f;      // wading (kit-topdown)
+    context().audio().play("sfx.splash");
+}
+```
+
+### When to use a sprite instead
+Tile animations loop forever and all cells share one frame. For something that plays **once** or **per object**
+(a chest opening, a breaking block, a door), place an object with a prefab Class that has a `Sprite` and an
+`Animator` (see [Animations](Workflow-Animations#in-your-game-code)) instead of a tile.
+
 ## Practical example: animated water
 1. Add four 16 × 16 water frames to `gfx/tiles.png`, in tile slots 40–43.
 2. In Tiled, open `tiles.tsx`, select tile 40, open the Tile Animation Editor and add tiles 40, 41, 42 and 43 at 150
