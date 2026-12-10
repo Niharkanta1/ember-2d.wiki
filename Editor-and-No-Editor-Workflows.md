@@ -57,6 +57,7 @@ Built-in `demo-*` games can be opened and edited in the editor to try things, bu
 | [Particle Effects](Workflow-Particle-Effects) | GDX Particle Editor or code | Particle tab |
 | [Shaders and Custom Shaders](Workflow-Shaders-and-Materials) | `*.material.json` + GLSL; `ShaderEffect` | Material tab |
 | [UI Layouts](Workflow-UI-Layouts) | Scene2D code; `*.ui.json` by hand | UI Layout tab |
+| [Shared HUD and Pause Menu](Workflow-Shared-UI) | UI classes in code | layout files + the same classes |
 | [Input Bindings](Workflow-Input-Bindings) | `input.json` by hand | Input tab |
 
 The engine reference pages ([Scenes and Transitions](Scenes-and-Transitions), [Animation](Animation) and the rest)

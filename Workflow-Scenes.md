@@ -146,10 +146,12 @@ For data that must survive quitting the game, use the save system (`context().sa
 
 ### Pause menus and overlays: push and pop
 ```java
-context().scenes().push(new PauseScene());   // the level below stops updating but keeps its world
-context().scenes().pop();                    // back to the level, exactly as it was
+context().scenes().push(new InventoryScene());   // the level below stops and is not drawn, but keeps its world
+context().scenes().pop();                        // back to the level, exactly as it was
 ```
-Or keep the overlay inside the same scene ([Scenes and Transitions](Scenes-and-Transitions) §5).
+Only the top scene is drawn, so push full-screen screens (inventory, world map). A pause menu **over** the frozen
+level is an overlay in the level's own UI: see [Shared HUD and Pause Menu](Workflow-Shared-UI) and
+[Scenes and Transitions](Scenes-and-Transitions) §5.
 
 ### One class, many scene files (ember2d-editor only)
 ```java

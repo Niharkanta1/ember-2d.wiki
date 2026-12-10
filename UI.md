@@ -12,6 +12,7 @@ Table root = ui.root();   // a full-screen table; add widgets to it
 - **Skin:** `UiSkins.pixel(font)` generates a complete pixel-art skin. It includes the label styles `default`, `title` and `dim`, buttons, a `panel` drawable, sliders, scroll panes and windows. `UiSkins.pixel(font, palette)` recolours it.
 - **Set the skin before creating widgets.** A widget made before `setSkin` keeps the old skin and draws as a black box.
 - **Size:** `UiMode.VIRTUAL` (default) lays out in virtual pixels (320 × 180), matching the world's pixel scale. `UiMode.SCREEN` uses the window size divided by `uiScale`.
+- **Shared UI:** because each scene builds its own UI, put a HUD or pause menu used by several scenes in a class that a scene creates in one line; a full worked example, in code and with layout files, is [Shared HUD and Pause Menu](Workflow-Shared-UI).
 - **Helpers:** `ui.width()` and `ui.height()`; `ui.safeInsets()` (notches); `ui.dp(40)` (a finger-sized length in UI units); `ui.stage()` for overlays; `ui.input()`.
 
 ## 2. Menus

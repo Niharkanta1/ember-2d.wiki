@@ -7,6 +7,9 @@ Reference: [UI](UI). There are two ways to build a screen:
 - **As data** (ember2d-editor only): a `*.ui.json` layout in `core/assets/ui/` (manifest type `ui`, ID `ui.<name>`),
   built by `UiLayouts`. Buttons, sliders and tabs publish `UiLayoutEvent`s; code finds widgets by name.
 
+To share one HUD and pause menu between all levels instead of building them in every scene, see
+[Shared HUD and Pause Menu](Workflow-Shared-UI).
+
 ## Without the editor
 ### In code
 ```java

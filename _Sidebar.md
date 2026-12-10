@@ -19,6 +19,7 @@
 - [Particle Effects](Workflow-Particle-Effects)
 - [Shaders and Custom Shaders](Workflow-Shaders-and-Materials)
 - [UI Layouts](Workflow-UI-Layouts)
+- [Shared HUD and Pause Menu](Workflow-Shared-UI)
 - [Input Bindings](Workflow-Input-Bindings)
 
 **Architecture**
