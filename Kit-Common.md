@@ -129,5 +129,17 @@ Presenting lines: use `ember.ui.DialogueBox` ([UI](UI)), or kit-novel for staged
 - `RoomListener` tells the game when to start and stop drawing a room's map.
 - `progress()` is a `WorldProgress` (rooms visited, current room and position), saved with `WorldProgress.CODEC`.
 
+## 7b. Minimaps
+`dev.ember2d.kit.common.minimap` draws what the player has explored:
+
+- `MinimapData` holds the map. `ofWorld(world, cellW, cellH, maps)` gives room cells (walls, open exits, icons from
+  `mapIcon`). `ofTileMap(map, block)` gives coloured dots (tile property `mapColor`). `ofColours(...)` takes a colour
+  grid, for example from kit-procgen's `MinimapGrids` for generated levels.
+- `Exploration` is what the player has seen. Call `visit(x, y)` every frame with the player's world position. Save it
+  with `Exploration.codec(data)`.
+- `MinimapWidget` is the corner map. `FullMapView` is the full map, with pan, zoom, markers and a legend.
+
+The `demo-minimap` demo shows both styles. Details are in guide chapter 06, section 8d.
+
 ## 8. Events
 `Damaged`, `Died`, `ZoneEntered`, `ZoneExited`, `Spawned`, `SpawnerFinished`.

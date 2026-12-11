@@ -34,7 +34,7 @@ camera.bounds = map.bounds(new Rectangle());
 - Animated tiles run on game time.
 
 ## 4. Collision from tiles
-A cell is **solid** when a tile in it has the bool property `solid`, or when it is on a layer named `collision`. A cell is **one-way** when a tile has `oneWay`. Set these once in the tileset (`.tsx`). The demos mark walls and furniture solid there.
+A cell is **solid** when a tile in it has the bool property `solid`, or when it is on a layer named `collision`. A cell is **one-way** when a tile has `oneWay`. Set these once in the tileset (`.tsx`). The demos mark walls and furniture solid there. For minimaps, the tile property `mapColor` (`#RRGGBB` or `#RRGGBBAA`) sets a tile's dot colour, and the map or object property `mapIcon` places an icon ([Kit Common](Kit-Common) §7b).
 
 ## 5. Placing entities
 `MapSpawner` turns every object that has a **Class** (Tiled's Class field, saved as `type`) into an instance of the prefab with that ID:
