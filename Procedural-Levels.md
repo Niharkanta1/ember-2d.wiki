@@ -410,6 +410,26 @@ LevelRestore r = generator.restore(save.get("level", LevelState.CODEC, null));  
   text that uses the project's TSX tilesets and records the graph, seed, attempt seed, checksum and parameters as
   map properties; it opens in Tiled and the editor's Map tab. `tmj(...)` needs `.tsj` tilesets.
 
+## Progression and generated worlds
+Worlds of rooms whose locks open in order (F-080, package `dev.ember2d.kit.procgen.world`). Example:
+`demos/demo-metroidvania-gen` (`gradlew :demos:demo-metroidvania-gen:desktop:run`): every seed is a side-on world of
+13 or 14 rooms with a double jump, a red key and a dash; **L** lists the order of discovery, **N** a new world.
+
+- **Check a world** (hand-made or generated) before play: `ProgressionCheck.run(world, grids, profiles, start, x, y,
+  goal)` gives `finishable()`, the `order()` of discovery and `problems()` such as a key behind its own lock or two
+  doors for one key. `RoomGrids.fromMaps(...)` reads Tiled rooms; objects carry `requires` and `grants`.
+- **Profiles** say how far the hero reaches with each set of abilities: `JumpReachability.profiles(body, 1f, "wall")`
+  in kit-platformer, from the body's tuning (`double_jump`, `dash`; wall jumps are not modelled).
+- **Generate:** `RoomsWorld.generate(params, seed, profiles)`: a main path, side rooms and loops on a grid of screens,
+  the `locks` in order along the main path, each item before its lock. A raised doorway needs the double jump, a pit
+  the dash. Every world is checked; bad attempts are retried.
+- **Play:** give `GeneratedWorld.tiledMap(...)` to the `RoomRunner` through `maps(...)`, with `manageGroups(false)`
+  and `gates(...)` ([kit-common](Kit-Common) 7c). `WorldExport` writes the `.world` file and room TMX.
+- **Save:** `LevelWorld` holds the seed, per-room seeds and level states, and the game's progress, in one codec.
+
+Sweep of 1,000 seeds: all finishable with every lock after its item; 1.2 ms a world on desktop, 1.5 ms on the API 23
+emulator (release); the same checksum on both.
+
 ## Testing and tuning
 - **Seed sweeps:** `gradlew :demos:demo-procgen:core:seedSweep -Pseeds=1000` runs every pipeline over many seeds and
   reports timings, attempts and failures. Copy `SeedSweepTest` for your game's pipelines.

@@ -141,5 +141,18 @@ Presenting lines: use `ember.ui.DialogueBox` ([UI](UI)), or kit-novel for staged
 
 The `demo-minimap` demo shows both styles. Details are in guide chapter 06, section 8d.
 
+## 7c. Locks and pickups: `Gates`
+`rooms.gates(new Gates(flags))` turns on gating in the `RoomRunner` (F-080). Tiled objects carry `requires`
+(`key:red`, `ability:dash`, `flag:boss`, comma separated) on edge gates and doors, and `grants` on pickups:
+
+- An exit whose `requires` the player does not meet holds the player in the room; `RoomListener.exitBlocked` gets
+  the missing names once ("Locked: red key").
+- Touching a pickup grants its names, removes it and calls `RoomListener.granted`. Taken pickups stay gone.
+- Keys are counted and used up (`consumes = false` keeps them); abilities and flags are kept. Give the hero the
+  ability in `granted`.
+- All state is in `WorldFlags`, so it is saved with the game.
+
+`demo-metroidvania-gen` plays generated worlds with it. Details are in guide chapter 06, section 8e.
+
 ## 8. Events
 `Damaged`, `Died`, `ZoneEntered`, `ZoneExited`, `Spawned`, `SpawnerFinished`.

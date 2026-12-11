@@ -110,4 +110,4 @@ A marker on a trigger-collider area. With `PlatformerBody.ladders` on, the body 
 The full game is in [Guide: Platformer](Guide-Platformer).
 
 ## Generated stages
-`JumpReachability` (F-040) tells kit-procgen's checks and placement where the hero can get: standing, walking, falling and jumping up to a height and across a distance with a clear arc (`fromBody(body, cellSize, solid, platforms)` from the body's tuning). See [Procedural Levels](Procedural-Levels).
+`JumpReachability` (F-040) tells kit-procgen's checks and placement where the hero can get: standing, walking, falling and jumping up to a height and across a distance with a clear arc (`fromBody(body, cellSize, solid, platforms)` from the body's tuning). `profiles(body, cellSize, solid)` (F-080) gives one per ability set (none, `double_jump`, `dash`, both) for the progression check. See [Procedural Levels](Procedural-Levels).
