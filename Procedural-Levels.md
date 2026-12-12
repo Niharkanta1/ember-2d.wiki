@@ -183,6 +183,9 @@ Prebuilt rooms give designers control: you draw rooms by hand, the generator dec
 
 ### Making a room
 A room is a small Tiled map (`rooms/vault.tmx`), added to the manifest as a `map` asset (`room.vault`).
+In the editor, `File › New Room…` writes one from a template, and the Map tab's **Room** section sets the properties
+below, adds the room layers, draws connectors with the **Connector** tool and lists the room reader's problems. A
+**Room Set** tab edits the set and previews it with the stitching steps for a seed (guide 08, "Rooms" and "Room sets").
 - **Tiles:** draw any tile layers. A tile with `solid = true` (or the property `kind = wall`) makes the cell a wall;
   any other tile makes it floor; cells with no tile leave the level as it was (see `empty` below). Layer names carry
   over to the level, so use the same layer names as the pipeline's other steps (`floor`, `walls`).

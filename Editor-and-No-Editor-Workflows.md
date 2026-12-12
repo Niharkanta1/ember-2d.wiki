@@ -51,7 +51,7 @@ Built-in `demo-*` games can be opened and edited in the editor to try things, bu
 | [Assets](Workflow-Assets) | `assetManifest` | Assets tab, Import, Rename / Move, Project Health |
 | [Animations](Workflow-Animations) | `makeClips`; `*.clips.json` | Animation tab (clip sets), Make Clips |
 | [Animation States](Workflow-Animation-States) | `*.asm.json` by hand | Animation tab (state machines, graph, simulator) |
-| [Tilemaps](Workflow-Tilemaps) | Tiled | Map tab (paint, layers, parallax, collision flags) |
+| [Tilemaps](Workflow-Tilemaps) | Tiled | Map tab (paint, layers, parallax, collision flags, points and rectangles with typed prefab fields) |
 | [Animated Tiles](Workflow-Animated-Tiles) | Tiled's tile animation editor | preview only (**Animate**) |
 | [Autotiles](Workflow-Autotiles) | Wang sets in Tiled; `*.autotile.json` and `TerrainPainter` | Autotile tab, Terrain brush, Re-autotile |
 | [Particle Effects](Workflow-Particle-Effects) | GDX Particle Editor or code | Particle tab |
