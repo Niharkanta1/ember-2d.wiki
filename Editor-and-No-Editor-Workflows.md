@@ -54,6 +54,7 @@ Built-in `demo-*` games can be opened and edited in the editor to try things, bu
 | [Tilemaps](Workflow-Tilemaps) | Tiled | Map tab (paint, layers, parallax, collision flags, points and rectangles with typed prefab fields) |
 | [Animated Tiles](Workflow-Animated-Tiles) | Tiled's tile animation editor | preview only (**Animate**) |
 | [Autotiles](Workflow-Autotiles) | Wang sets in Tiled; `*.autotile.json` and `TerrainPainter` | Autotile tab, Terrain brush, Re-autotile |
+| [Rooms, Levels and Worlds](Workflow-Rooms-Levels-and-Worlds) | Tiled rooms and `.world` files; `*.rooms.json`, `*.graph.json` by hand | Room section, Room Set tab, Level Graph tab (preview, bake, pin), World tab (check, minimap) |
 | [Particle Effects](Workflow-Particle-Effects) | GDX Particle Editor or code | Particle tab |
 | [Shaders and Custom Shaders](Workflow-Shaders-and-Materials) | `*.material.json` + GLSL; `ShaderEffect` | Material tab |
 | [UI Layouts](Workflow-UI-Layouts) | Scene2D code; `*.ui.json` by hand | UI Layout tab |
